@@ -1,0 +1,83 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stephen vs Taylor · NBA Cup Fantasy</title>
+<style>
+body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#0b1220;color:#e8eefc}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:18px;text-align:center;margin:8px 0 2px;color:#9fb3d9;font-weight:600}
+.game{text-align:center;font-size:15px;color:#9fb3d9;margin-bottom:14px}
+.big{display:flex;gap:12px;justify-content:center;align-items:stretch;margin-bottom:10px}
+.tot{flex:1;background:#141d33;border-radius:14px;padding:14px;text-align:center;border:2px solid transparent}
+.tot.lead{border-color:#3ddc84}
+.tot .n{font-size:16px;color:#9fb3d9}.tot .s{font-size:44px;font-weight:800}
+.status{text-align:center;font-size:17px;font-weight:700;margin:6px 0 18px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.card{background:#141d33;border-radius:14px;padding:10px 12px}
+.card h2{font-size:16px;margin:4px 0 8px}
+.p{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid #22304f}
+.p:first-of-type{border-top:0}
+.nm{font-weight:600}.sub{font-size:12px;color:#8aa0c8;margin-top:2px}
+.pts{font-size:20px;font-weight:800;min-width:56px;text-align:right}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:6px;background:#22304f;color:#b9c8e6}
+.BOS{color:#2fbf71;font-weight:700}.SAS{color:#c4ced4;font-weight:700}
+.foot{text-align:center;color:#6c80a8;font-size:12px;margin-top:14px}
+</style></head><body><div class="wrap">
+<h1>🏀 NBA Cup Fantasy · Stephen vs Taylor</h1>
+<div class="game" id="game">Loading…</div>
+<div class="big"><div class="tot" id="tS"><div class="n">Stephen</div><div class="s" id="sS">–</div></div>
+<div class="tot" id="tT"><div class="n">Taylor</div><div class="s" id="sT">–</div></div></div>
+<div class="status" id="status"></div>
+<div class="cols"><div class="card"><h2>Stephen</h2><div id="rS"></div></div><div class="card"><h2>Taylor</h2><div id="rT"></div></div></div>
+<div class="foot" id="foot"></div></div>
+<script>
+// ===== Fill in after the draft: [slot, player name exactly as ESPN lists it, team "BOS" or "SAS"] =====
+const ROSTERS={
+ S:[["G", "Stephon Castle", "SAS"], ["G", "Payton Pritchard", "BOS"], ["F", "Victor Wembanyama", "SAS"], ["F", "Paul George", "BOS"], ["C", "Neemias Queta", "BOS"], ["UTIL", "Derrick White", "BOS"]],
+ T:[["G", "Devin Vassell", "SAS"], ["G", "De'Aaron Fox", "SAS"], ["F", "Jayson Tatum", "BOS"], ["F", "Julian Champagnie", "SAS"], ["C", "Mitchell Robinson", "BOS"], ["UTIL", "Dylan Harper", "SAS"]]};
+// =====================================================================================================
+const EVENT="401909456";
+const f=x=>Math.round(x*10)/10;
+const norm=s=>(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[.\u2019']/g,"")
+ .split(/[\s-]+/).filter(w=>w&&!["jr","sr","ii","iii","iv"].includes(w)).join(" ");
+const num=x=>{const v=parseFloat(String(x??"").replace("+",""));return isNaN(v)?0:v};
+const teamOf=ab=>ab=="SA"?"SAS":ab;
+function parse(d){const P={};
+ for(const t of (d.boxscore&&d.boxscore.players)||[]){const tm=teamOf(t.team.abbreviation);
+  for(const s of t.statistics||[]){const L=s.labels||s.names||[];
+   for(const a of s.athletes||[]){const p={name:a.athlete.displayName,team:tm,dnp:!!a.didNotPlay,reason:a.reason||""};
+    if(!p.dnp){const st={};L.forEach((l,i)=>st[l]=a.stats[i]);
+     Object.assign(p,{MIN:num(st.MIN),PTS:num(st.PTS),TPM:num(String(st["3PT"]||"0-0").split("-")[0]),REB:num(st.REB),AST:num(st.AST),STL:num(st.STL),BLK:num(st.BLK),TO:num(st.TO)})}
+    P[norm(p.name)]=p}}}
+ return P;}
+function find(P,name){const k=norm(name);if(P[k])return P[k];
+ const hits=Object.keys(P).filter(kk=>k&&(kk.includes(k)||k.includes(kk)));return hits.length==1?P[hits[0]]:null;}
+function fpts(p){if(!p||p.dnp||p.PTS===undefined)return 0;
+ let v=p.PTS+0.5*p.TPM+1.25*p.REB+1.5*p.AST+2*p.STL+2*p.BLK-0.5*p.TO;
+ const cats=["PTS","REB","AST","STL","BLK"].filter(k=>p[k]>=10).length;
+ if(cats>=2)v+=1.5;if(cats>=3)v+=3;return v;}
+function line(p,started){if(!p)return started?"Not in box score yet":"No stats yet";
+ if(p.dnp||p.PTS===undefined)return "DNP"+(p.reason?" ("+p.reason.toLowerCase()+")":"");
+ return p.PTS+" PTS · "+p.REB+" REB · "+p.AST+" AST · "+p.STL+" STL · "+p.BLK+" BLK · "+p.TO+" TO · "+p.TPM+" 3PM · "+p.MIN+" min";}
+function score(d){const P=parse(d);const st=d.header.competitions[0].status.type;const started=st.state!="pre";
+ const out={tot:{},rows:{}};
+ for(const side of["S","T"]){let s=0;out.rows[side]=ROSTERS[side].map(([slot,n,tm])=>{const p=find(P,n);const v=fpts(p);s+=v;
+   return{slot,name:n,team:(p&&p.team)||tm,line:line(p,started),pts:v}});out.tot[side]=s}
+ return out;}
+function render(d){const c=d.header.competitions[0];const sc={};c.competitors.forEach(x=>sc[teamOf(x.team.abbreviation)]=x.score??0);
+ const st=c.status.type;document.getElementById("game").textContent="Spurs "+(sc.SAS??0)+" – Celtics "+(sc.BOS??0)+" · "+(st.state=="pre"?"Tip-off 5:00 PM PT":(st.detail||st.description));
+ const{tot,rows}=score(d);
+ for(const side of["S","T"]){document.getElementById("r"+side).innerHTML=rows[side].map(r=>
+   '<div class="p"><div><div class="nm"><span class="tag">'+r.slot+'</span>'+r.name+' <span class="'+r.team+'">'+r.team+'</span></div><div class="sub">'+r.line+'</div></div><div class="pts">'+f(r.pts).toFixed(1)+'</div></div>').join("")}
+ const S=f(tot.S),T=f(tot.T);
+ document.getElementById("sS").textContent=S.toFixed(1);document.getElementById("sT").textContent=T.toFixed(1);
+ const diff=f(Math.abs(S-T)),fin=st.completed;
+ document.getElementById("tS").className="tot"+(S>T?" lead":"");document.getElementById("tT").className="tot"+(T>S?" lead":"");
+ document.getElementById("status").textContent=st.state=="pre"?"Tip-off 5:00 PM PT · Prime Video":S==T?"Tied up!":(S>T?"Stephen":"Taylor")+" "+(fin?"WINS":"leads")+" by "+diff.toFixed(1)+(fin?" 🏆":"");
+ document.getElementById("foot").textContent="Live from ESPN box score · auto-refreshes every 15s · last update "+new Date().toLocaleTimeString()+" · DraftKings-style scoring";}
+const HOSTS=["https://site.web.api.espn.com","https://site.api.espn.com"];
+async function load(){for(const host of HOSTS){try{const r=await fetch(host+"/apis/site/v2/sports/basketball/nba/summary?event="+EVENT+"&t="+Date.now(),{cache:"no-store"});
+  if(!r.ok)continue;const d=await r.json();if(!d.header)continue;render(d);return}catch(e){}}
+ document.getElementById("foot").textContent="Reconnecting…"}
+if(typeof module!=="undefined"){module.exports={score,parse,fpts,setRosters:(r)=>{ROSTERS.S=r.S;ROSTERS.T=r.T}}}
+else{load();setInterval(load,15000)}
+</script></body></html>
